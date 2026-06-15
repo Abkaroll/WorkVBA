@@ -1,0 +1,32 @@
+Sub ListAllStyles()
+    Dim para As Paragraph
+    Dim rng As Range
+    Dim styleList As String
+    Dim styleDict As Object
+    Set styleDict = CreateObject("Scripting.Dictionary")
+   
+    ' Loop through paragraphs and add the styles to the dictionary (to ensure uniqueness)
+    For Each para In ActiveDocument.Paragraphs
+        If Not styleDict.exists(para.Style.NameLocal) Then
+            styleDict.Add para.Style.NameLocal, True
+        End If
+    Next para
+
+    ' Loop through tables and add the styles to the dictionary (for table elements)
+    For Each tbl In ActiveDocument.Tables
+        For Each cell In tbl.Range.Cells
+            If Not styleDict.exists(cell.Range.Paragraphs(1).Style.NameLocal) Then
+                styleDict.Add cell.Range.Paragraphs(1).Style.NameLocal, True
+            End If
+        Next cell
+    Next tbl
+   
+    ' Format the results into a string
+    styleList = "Styles used in the document:" & vbCrLf
+    For Each key In styleDict.keys
+        styleList = styleList & key & vbCrLf
+    Next key
+
+    ' Show a message with the list of styles
+    MsgBox styleList, vbInformation, "Styles in Document"
+End Sub

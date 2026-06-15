@@ -1,0 +1,62 @@
+Sub SplitBuiltInCaptionIntoFigureAndTable()
+    Dim doc As Document
+    Dim para As Paragraph
+    Dim figCount As Long, tabCount As Long, skipCount As Long
+    Dim baseStyleName As String
+    Dim paraText As String
+
+    Set doc = ActiveDocument
+    baseStyleName = "Caption"
+    figCount = 0
+    tabCount = 0
+    skipCount = 0
+
+    If Not StyleExists(baseStyleName, doc) Then
+        MsgBox "Style '" & baseStyleName & "' not found in the document.", vbExclamation
+        Exit Sub
+    End If
+
+    Debug.Print "=== Splitting 'Caption' into Figure/Table Captions ==="
+
+    For Each para In doc.Paragraphs
+        If para.Style = doc.Styles(baseStyleName) Then
+            paraText = Trim(para.Range.Text)
+
+            If Left(UCase(paraText), 6) = "FIGURE" Then
+                If StyleExists("Figure Caption", doc) Then
+                    para.Style = doc.Styles("Figure Caption")
+                    figCount = figCount + 1
+                    Debug.Print "Figure caption reassigned: " & paraText
+                Else
+                    skipCount = skipCount + 1
+                    Debug.Print "Missing style: Figure Caption"
+                End If
+
+            ElseIf Left(UCase(paraText), 5) = "TABLE" Then
+                If StyleExists("Table Caption", doc) Then
+                    para.Style = doc.Styles("Table Caption")
+                    tabCount = tabCount + 1
+                    Debug.Print "Table caption reassigned: " & paraText
+                Else
+                    skipCount = skipCount + 1
+                    Debug.Print "Missing style: Table Caption"
+                End If
+
+            Else
+                skipCount = skipCount + 1
+                Debug.Print "Skipped (uncategorized): " & paraText
+            End If
+        End If
+    Next para
+
+    MsgBox "Reassignment complete:" & vbCrLf & _
+           "Figure captions: " & figCount & vbCrLf & _
+           "Table captions: " & tabCount & vbCrLf & _
+           "Skipped or unrecognized: " & skipCount, vbInformation
+End Sub
+
+Function StyleExists(styleName As String, doc As Document) As Boolean
+    On Error Resume Next
+    StyleExists = Not doc.Styles(styleName) Is Nothing
+    On Error GoTo 0
+End Function

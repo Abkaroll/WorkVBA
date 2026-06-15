@@ -1,0 +1,101 @@
+Option Explicit
+
+Sub ReplaceHyphenatedNamesFromExcelList()
+    ' Replaces archaeological feature/site IDs using Excel list:
+    ' Column A = old name, Column B = new name.
+    ' Designed for hyphenated IDs like AAA-A1-S001-F0001.
+    ' Preserves existing Word formatting/styles at the replacement location.
+
+    Dim xlApp As Object
+    Dim xlWb As Object
+    Dim xlWs As Object
+    Dim filePath As String
+    Dim lastRow As Long
+    Dim r As Long
+    Dim oldName As String
+    Dim newName As String
+    Dim totalPairs As Long
+
+    On Error GoTo ErrHandler
+
+    'Pick Excel file
+    With Application.FileDialog(msoFileDialogFilePicker)
+        .Title = "Select Excel replacement list"
+        .Filters.Clear
+        .Filters.Add "Excel Files", "*.xlsx; *.xlsm; *.xls"
+        .AllowMultiSelect = False
+
+        If .Show <> -1 Then Exit Sub
+        filePath = .SelectedItems(1)
+    End With
+
+    Application.ScreenUpdating = False
+
+    Set xlApp = CreateObject("Excel.Application")
+    xlApp.Visible = False
+
+    Set xlWb = xlApp.Workbooks.Open(filePath)
+    Set xlWs = xlWb.Worksheets(1)
+
+    lastRow = xlWs.Cells(xlWs.Rows.Count, 1).End(-4162).Row 'xlUp
+
+    For r = 1 To lastRow
+
+        oldName = Trim(CStr(xlWs.Cells(r, 1).Value))
+        newName = Trim(CStr(xlWs.Cells(r, 2).Value))
+
+        'Skip blanks and likely header row
+        If oldName <> "" And newName <> "" Then
+            If LCase(oldName) <> "old name" And LCase(newName) <> "new name" Then
+
+                totalPairs = totalPairs + 1
+
+                With ActiveDocument.Content.Find
+                    .ClearFormatting
+                    .Replacement.ClearFormatting
+
+                    .Text = oldName
+                    .Replacement.Text = newName
+
+                    .Forward = True
+                    .Wrap = wdFindContinue
+                    .Format = False
+
+                    ' Important for IDs with hyphens/dashes:
+                    .MatchWholeWord = False
+
+                    ' Change to False if capitalization may vary
+                    .MatchCase = True
+
+                    .MatchWildcards = False
+                    .MatchSoundsLike = False
+                    .MatchAllWordForms = False
+
+                    ' Plain-text replacement preserves surrounding/applied formatting
+                    .Execute Replace:=wdReplaceAll
+                End With
+
+            End If
+        End If
+
+    Next r
+
+Cleanup:
+    On Error Resume Next
+    If Not xlWb Is Nothing Then xlWb.Close SaveChanges:=False
+    If Not xlApp Is Nothing Then xlApp.Quit
+
+    Set xlWs = Nothing
+    Set xlWb = Nothing
+    Set xlApp = Nothing
+
+    Application.ScreenUpdating = True
+
+    MsgBox "Finished replacing names." & vbCrLf & _
+           "Replacement pairs processed: " & totalPairs, vbInformation
+    Exit Sub
+
+ErrHandler:
+    MsgBox "Something went wrong: " & Err.Description, vbExclamation
+    Resume Cleanup
+End Sub

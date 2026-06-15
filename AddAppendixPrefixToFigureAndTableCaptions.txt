@@ -1,0 +1,85 @@
+Option Explicit
+
+Sub AddAppendixPrefixToFigureAndTableCaptions()
+    ' Adds "A-" to standard Word Figure and Table captions.
+    ' Example:
+    '   Figure 1 becomes Figure A-1
+    '   Table 1 becomes Table A-1
+    '
+    ' This preserves the SEQ fields, caption bookmarks, and cross-reference structure.
+
+    Dim story As Range
+    Dim fld As Field
+    Dim changedFigures As Long
+    Dim changedTables As Long
+
+    On Error GoTo ErrHandler
+
+    Application.ScreenUpdating = False
+
+    For Each story In ActiveDocument.StoryRanges
+        Do
+            For Each fld In story.Fields
+
+                If InStr(1, fld.Code.Text, "SEQ Figure", vbTextCompare) > 0 Then
+                    If AddPrefixBeforeSeqField(fld, "Figure ", "Figure A-") Then
+                        changedFigures = changedFigures + 1
+                    End If
+
+                ElseIf InStr(1, fld.Code.Text, "SEQ Table", vbTextCompare) > 0 Then
+                    If AddPrefixBeforeSeqField(fld, "Table ", "Table A-") Then
+                        changedTables = changedTables + 1
+                    End If
+                End If
+
+            Next fld
+
+            Set story = story.NextStoryRange
+        Loop Until story Is Nothing
+    Next story
+
+    ActiveDocument.Fields.Update
+
+    Application.ScreenUpdating = True
+
+    MsgBox changedFigures & " figure caption(s) updated." & vbCrLf & _
+           changedTables & " table caption(s) updated.", vbInformation
+
+    Exit Sub
+
+ErrHandler:
+    Application.ScreenUpdating = True
+    MsgBox "Macro stopped: " & Err.Description, vbExclamation
+End Sub
+
+
+Private Function AddPrefixBeforeSeqField(ByVal fld As Field, _
+                                         ByVal plainLabel As String, _
+                                         ByVal prefixedLabel As String) As Boolean
+    ' Looks immediately before a SEQ field and changes:
+    '   Figure { SEQ Figure }
+    ' to:
+    '   Figure A-{ SEQ Figure }
+    '
+    ' Does nothing if the caption already starts with Figure A- or Table A-.
+
+    Dim checkRng As Range
+    Dim insertRng As Range
+    Dim labelLength As Long
+
+    labelLength = Len(plainLabel)
+
+    Set checkRng = fld.Code.Duplicate
+    checkRng.Start = fld.Code.Start - labelLength
+    checkRng.End = fld.Code.Start
+
+    ' Avoid duplicate A- prefixes.
+    If checkRng.Start >= ActiveDocument.Content.Start Then
+        If checkRng.Text = plainLabel Then
+            Set insertRng = checkRng.Duplicate
+            insertRng.Collapse wdCollapseEnd
+            insertRng.InsertBefore "A-"
+            AddPrefixBeforeSeqField = True
+        End If
+    End If
+End Function

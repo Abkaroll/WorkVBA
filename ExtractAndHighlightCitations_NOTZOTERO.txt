@@ -1,0 +1,79 @@
+Sub ExtractAndHighlightCitations()
+
+    Dim doc As Document
+    Dim para As Paragraph
+    Dim rng As Range
+    Dim citationMatches As Object
+    Dim citationText As Variant
+    Dim regex As Object
+    Dim match As Object
+    Dim foundCitations As Collection
+    Dim newDoc As Document
+    Dim field As Field
+    Dim citationRange As Range
+    Dim matchStart As Long
+    Dim matchLength As Long
+    Dim isInField As Boolean
+
+    Set doc = ActiveDocument
+    Set foundCitations = New Collection
+    Set regex = CreateObject("VBScript.RegExp")
+
+    ' Pattern to match Harvard/SAA-style in-text citations
+    With regex
+        .Global = True
+        .IgnoreCase = False
+        .Pattern = "\(([A-Z][a-zA-Z]+(?:\set\sal\.|\sand\s[A-Z][a-zA-Z]+)?(?:;\s*[A-Z][a-zA-Z]+(?:\set\sal\.|\sand\s[A-Z][a-zA-Z]+)?\s[12][0-9]{3})*)\s[12][0-9]{3}\)"
+    End With
+
+    ' Loop through all paragraphs
+    For Each para In doc.Paragraphs
+        Set rng = para.Range.Duplicate
+
+        If regex.test(rng.Text) Then
+            Set citationMatches = regex.Execute(rng.Text)
+
+            For Each match In citationMatches
+                matchStart = InStr(rng.Text, match.Value)
+                matchLength = Len(match.Value)
+
+                Set citationRange = rng.Duplicate
+                citationRange.Start = rng.Start + matchStart - 1
+                citationRange.End = citationRange.Start + matchLength
+
+                ' Check if it's inside a Zotero (field-based) citation
+                isInField = False
+                For Each field In doc.Fields
+                    If citationRange.Start >= field.Code.Start And citationRange.End <= field.Result.End Then
+                        isInField = True
+                        Exit For
+                    End If
+                Next field
+
+                If Not isInField Then
+                    ' Highlight in yellow
+                    citationRange.HighlightColorIndex = wdYellow
+
+                    ' Add to collection (avoid duplicates)
+                    citationText = Trim(match.Value)
+                    On Error Resume Next
+                    foundCitations.Add citationText, CStr(citationText)
+                    On Error GoTo 0
+                End If
+            Next match
+        End If
+    Next para
+
+    ' Create a new document with the extracted citations
+    Set newDoc = Documents.Add
+    newDoc.Range.Text = "Extracted Harvard/SAA-style In-text Citations (Non-Zotero):" & vbCrLf & vbCrLf
+
+    For Each citationText In foundCitations
+        newDoc.Range.InsertAfter citationText & vbCrLf
+    Next citationText
+
+    newDoc.Activate
+
+    MsgBox foundCitations.Count & " potential citations extracted and highlighted.", vbInformation
+
+End Sub

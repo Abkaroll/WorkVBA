@@ -1,0 +1,105 @@
+Option Explicit
+
+Sub ReplacePrimeStylesWithApp_Logged()
+    Dim sty As Style
+    Dim doc As Document
+    Dim styleName As String
+    Dim baseStyleName As String
+    Dim appStyleName As String
+    Dim rng As Range
+    Dim replacedList As String
+    Dim skippedList As String
+    Dim msg As String
+
+    Set doc = ActiveDocument
+    replacedList = ""
+    skippedList = ""
+
+    Debug.Print "=== Prime → App Style Replacement Log ==="
+
+    ' Special exception: "Table Caption" → "App Table Title"
+    baseStyleName = "Table Caption"
+    appStyleName = "App Table Title"
+
+    If StyleExists(baseStyleName, doc) Then
+        If StyleExists(appStyleName, doc) Then
+            ReplaceStyleEverywhere doc, baseStyleName, appStyleName
+
+            replacedList = replacedList & vbCrLf & "- " & baseStyleName & " → " & appStyleName
+            Debug.Print "Replaced special case: " & baseStyleName & " → " & appStyleName
+        Else
+            skippedList = skippedList & vbCrLf & "- " & baseStyleName & " target missing: " & appStyleName
+            Debug.Print "Skipped special case target missing: " & appStyleName
+        End If
+    End If
+
+    ' Loop through all styles and find non-App styles that have matching App versions
+    For Each sty In doc.Styles
+        styleName = sty.NameLocal
+
+        ' Skip App styles
+        If Left(styleName, 4) = "App " Then GoTo NextStyle
+
+        ' Skip the special case to avoid double processing
+        If styleName = "Table Caption" Then GoTo NextStyle
+
+        baseStyleName = styleName
+        appStyleName = "App " & styleName
+
+        If StyleExists(appStyleName, doc) Then
+            ReplaceStyleEverywhere doc, baseStyleName, appStyleName
+
+            replacedList = replacedList & vbCrLf & "- " & baseStyleName & " → " & appStyleName
+            Debug.Print "Replaced: " & baseStyleName & " → " & appStyleName
+        End If
+
+NextStyle:
+    Next sty
+
+    msg = "Prime → App style replacement complete!" & vbCrLf & vbCrLf
+
+    If replacedList <> "" Then
+        msg = msg & "Styles replaced:" & replacedList & vbCrLf & vbCrLf
+    Else
+        msg = msg & "No styles were replaced." & vbCrLf & vbCrLf
+    End If
+
+    If skippedList <> "" Then
+        msg = msg & "Styles skipped:" & skippedList
+    End If
+
+    MsgBox msg, vbInformation, "Style Replacement Summary"
+End Sub
+
+Private Sub ReplaceStyleEverywhere(ByVal doc As Document, ByVal fromStyleName As String, ByVal toStyleName As String)
+    Dim rng As Range
+
+    Set rng = doc.Content
+
+    With rng.Find
+        .ClearFormatting
+        .Style = doc.Styles(fromStyleName)
+
+        .Replacement.ClearFormatting
+        .Replacement.Style = doc.Styles(toStyleName)
+
+        .Text = ""
+        .Replacement.Text = ""
+        .Forward = True
+        .Wrap = wdFindContinue
+        .Format = True
+        .MatchCase = False
+        .MatchWholeWord = False
+        .MatchWildcards = False
+        .MatchSoundsLike = False
+        .MatchAllWordForms = False
+
+        .Execute Replace:=wdReplaceAll
+    End With
+End Sub
+
+Private Function StyleExists(ByVal styleName As String, ByVal doc As Document) As Boolean
+    On Error Resume Next
+    StyleExists = Not doc.Styles(styleName) Is Nothing
+    On Error GoTo 0
+End Function

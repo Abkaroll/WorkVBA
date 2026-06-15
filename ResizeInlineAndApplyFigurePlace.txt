@@ -1,0 +1,98 @@
+Sub ResizeInlineAndApplyFigurePlaceStyle()
+    Dim doc As Document
+    Dim logDoc As Document
+    Dim shp As Shape
+    Dim img As InlineShape
+    Dim newInline As InlineShape
+    Dim targetWidth As Single
+    Dim originalWidth As Single
+    Dim originalHeight As Single
+    Dim pageNum As Long
+    Dim i As Long
+    Dim logText As String
+    Dim figureStyleName As String
+
+    On Error GoTo ErrHandler
+
+    Set doc = ActiveDocument
+    targetWidth = InchesToPoints(5.5)
+    figureStyleName = "Figure Place"
+
+    ' Make sure the style exists
+    If Not StyleExists(doc, figureStyleName) Then
+        MsgBox "The style '" & figureStyleName & "' does not exist in this document.", vbExclamation
+        Exit Sub
+    End If
+
+    Set logDoc = Documents.Add
+    logDoc.Content.InsertAfter "Image Resize, Inline Conversion, and Style Log" & vbCrLf
+    logDoc.Content.InsertAfter "---------------------------------------------" & vbCrLf & vbCrLf
+
+    ' Convert floating images to inline, resize, and apply style
+    For i = doc.Shapes.Count To 1 Step -1
+        Set shp = doc.Shapes(i)
+
+        If shp.Type = msoPicture Or shp.Type = msoLinkedPicture Then
+            originalWidth = shp.Width
+            originalHeight = shp.Height
+
+            Set newInline = shp.ConvertToInlineShape
+            newInline.LockAspectRatio = msoTrue
+            newInline.Width = targetWidth
+
+            ' Apply Figure Place style to the paragraph containing the image
+            newInline.Range.Paragraphs(1).Style = doc.Styles(figureStyleName)
+
+            newInline.Select
+            pageNum = Selection.Information(wdActiveEndPageNumber)
+
+            logText = "Floating image on page " & pageNum & _
+                      ": converted to inline, resized from " & _
+                      Format(PointsToInches(originalWidth), "0.00") & " in x " & _
+                      Format(PointsToInches(originalHeight), "0.00") & _
+                      " in to 5.50 in wide, and styled as '" & figureStyleName & "'." & vbCrLf
+
+            logDoc.Content.InsertAfter logText
+        End If
+    Next i
+
+    ' Resize existing inline images and apply style
+    For Each img In doc.InlineShapes
+        If img.Type = wdInlineShapePicture Or img.Type = wdInlineShapeLinkedPicture Then
+            originalWidth = img.Width
+            originalHeight = img.Height
+
+            img.LockAspectRatio = msoTrue
+            img.Width = targetWidth
+
+            ' Apply Figure Place style to the paragraph containing the image
+            img.Range.Paragraphs(1).Style = doc.Styles(figureStyleName)
+
+            img.Select
+            pageNum = Selection.Information(wdActiveEndPageNumber)
+
+            logText = "Inline image on page " & pageNum & _
+                      ": resized from " & _
+                      Format(PointsToInches(originalWidth), "0.00") & " in x " & _
+                      Format(PointsToInches(originalHeight), "0.00") & _
+                      " in to 5.50 in wide, and styled as '" & figureStyleName & "'." & vbCrLf
+
+            logDoc.Content.InsertAfter logText
+        End If
+    Next img
+
+    MsgBox "Done. Images were converted to inline, resized, and styled as '" & figureStyleName & "'.", vbInformation
+    Exit Sub
+
+ErrHandler:
+    MsgBox "Macro stopped because of an error: " & Err.Description, vbExclamation
+End Sub
+
+Function StyleExists(ByVal doc As Document, ByVal styleName As String) As Boolean
+    Dim sty As Style
+
+    On Error Resume Next
+    Set sty = doc.Styles(styleName)
+    StyleExists = Not sty Is Nothing
+    On Error GoTo 0
+End Function

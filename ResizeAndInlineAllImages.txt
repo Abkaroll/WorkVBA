@@ -1,0 +1,63 @@
+Sub ResizeAndInlineAllImages()
+    Dim shp As Shape
+    Dim img As InlineShape
+    Dim targetWidth As Single
+    Dim logDoc As Document
+    Dim logText As String
+    Dim originalWidth As Single, originalHeight As Single
+    Dim newInline As InlineShape
+    Dim pageNum As Long
+
+    targetWidth = InchesToPoints(5.5)
+
+    ' Create a new document for logging
+    Set logDoc = Documents.Add
+    logDoc.Content.InsertAfter "Image Resize and Inline Conversion Log" & vbCrLf
+    logDoc.Content.InsertAfter "----------------------------------------" & vbCrLf
+
+    ' Convert all floating shapes to inline and resize
+    For Each shp In ActiveDocument.Shapes
+        If shp.Type = msoPicture Then
+            originalWidth = shp.Width
+            originalHeight = shp.Height
+
+            shp.LockAspectRatio = msoTrue
+            shp.Width = targetWidth
+
+            ' Convert to inline
+            shp.Select
+            Selection.ShapeRange.ConvertToInlineShape
+            Set newInline = Selection.InlineShapes(1)
+
+            ' Log change
+            pageNum = Selection.Information(wdActiveEndPageNumber)
+            logText = "Floating Image on Page " & pageNum & ": Resized from " & _
+                      Format(PointsToInches(originalWidth), "0.00") & " in x " & _
+                      Format(PointsToInches(originalHeight), "0.00") & " in to 5.50 in width (inline)." & vbCrLf
+            logDoc.Content.InsertAfter logText
+        End If
+    Next shp
+
+    ' Resize all inline shapes
+    For Each img In ActiveDocument.InlineShapes
+        If img.Type = wdInlineShapePicture Then
+            originalWidth = img.Width
+            originalHeight = img.Height
+
+            If img.Width <> 0 Then
+                img.LockAspectRatio = True
+                img.Width = targetWidth
+
+                ' Log change
+                img.Select
+                pageNum = Selection.Information(wdActiveEndPageNumber)
+                logText = "Inline Image on Page " & pageNum & ": Resized from " & _
+                          Format(PointsToInches(originalWidth), "0.00") & " in x " & _
+                          Format(PointsToInches(originalHeight), "0.00") & " in to 5.50 in width." & vbCrLf
+                logDoc.Content.InsertAfter logText
+            End If
+        End If
+    Next img
+
+    MsgBox "All images have been resized and converted to inline. A log document has been created.", vbInformation
+End Sub

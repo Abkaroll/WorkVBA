@@ -1,0 +1,53 @@
+Option Explicit
+
+Sub AddAppendixPrefixToFigureCaptions()
+
+    Dim fld As Field
+    Dim rng As Range
+    Dim fldCode As String
+    Dim changedCount As Long
+
+    On Error GoTo ErrHandler
+
+    Application.ScreenUpdating = False
+
+    For Each fld In ActiveDocument.Fields
+
+        fldCode = fld.Code.Text
+
+        If InStr(1, fldCode, "SEQ Figure", vbTextCompare) > 0 Then
+
+            Set rng = fld.Result
+
+            ' Caption should display something like:
+            ' Figure 12
+
+            If Left(rng.Text, 9) = "Figure A-" Then
+                ' Already updated
+            ElseIf Left(rng.Text, 7) = "Figure " Then
+
+                rng.Collapse wdCollapseStart
+                rng.MoveStart wdCharacter, 7
+                rng.InsertBefore "A-"
+
+                changedCount = changedCount + 1
+
+            End If
+
+        End If
+
+    Next fld
+
+    ActiveDocument.Fields.Update
+
+    Application.ScreenUpdating = True
+
+    MsgBox changedCount & " figure captions updated.", vbInformation
+
+    Exit Sub
+
+ErrHandler
+    Application.ScreenUpdating = True
+    MsgBox Err.Description, vbExclamation
+
+End Sub

@@ -1,0 +1,33 @@
+Sub ReplaceNormalWithBodyText()
+    Dim doc As Document
+    Dim para As Paragraph
+    Dim normalCount As Long
+    Dim missingStyle As Boolean
+
+    Set doc = ActiveDocument
+    normalCount = 0
+    missingStyle = False
+
+    If Not StyleExists("Body Text", doc) Then
+        MsgBox "'Body Text' style is not available in this document.", vbExclamation
+        Exit Sub
+    End If
+
+    Debug.Print "=== Replacing 'Normal' style with 'Body Text' ==="
+
+    For Each para In doc.Paragraphs
+        If para.Style = doc.Styles("Normal") Then
+            para.Style = doc.Styles("Body Text")
+            normalCount = normalCount + 1
+            Debug.Print "Replaced: " & Left(para.Range.Text, 50)
+        End If
+    Next para
+
+    MsgBox "'Normal' style replaced with 'Body Text' in " & normalCount & " paragraphs.", vbInformation
+End Sub
+
+Function StyleExists(styleName As String, doc As Document) As Boolean
+    On Error Resume Next
+    StyleExists = Not doc.Styles(styleName) Is Nothing
+    On Error GoTo 0
+End Function

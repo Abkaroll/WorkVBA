@@ -1,0 +1,9 @@
+Sub HighlightAllFields()
+    'This script highlights all fields in the document in yellow
+    'To use a different highlight color, change wdYellow to: wdTurquoise, wdPink, wdBrightGreen, wdRed, wdNoHighlight
+    Dim fld As Field
+    For Each fld In ActiveDocument.Fields
+        fld.Result.HighlightColorIndex = wdYellow
+    Next fld
+    MsgBox "All fields have been highlighted in yellow.", vbInformation
+End Sub
